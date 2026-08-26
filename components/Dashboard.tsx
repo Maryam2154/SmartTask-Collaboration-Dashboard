@@ -125,7 +125,7 @@ export default function Dashboard() {
               onCreate={openCreateProject}
               onEdit={openEditProject}
               onDelete={deleteProject}
-              onCreateTask={(projectId) => {
+              onCreateTask={(projectId: string) => {
                 setEditingTask(null);
                 setSelectedProject(projectId);
                 setTaskModal(true);
@@ -145,7 +145,7 @@ export default function Dashboard() {
               onCreate={openCreateTask}
               onEdit={openEditTask}
               onDelete={deleteTask}
-              onStatusChange={(task, status) => updateTask(task.id, { ...task, status })}
+              onStatusChange={(task: Task, status: TaskStatus) => updateTask(task.id, { ...task, status })}
             />
           )}
 
@@ -167,7 +167,7 @@ export default function Dashboard() {
           users={users}
           currentUser={user.id}
           onClose={() => setProjectModal(false)}
-          onSave={(data) => {
+          onSave={(data: Omit<Project, "id" | "createdAt">) => {
             if (editingProject) updateProject(editingProject.id, data);
             else addProject(data);
             setProjectModal(false);
@@ -182,7 +182,7 @@ export default function Dashboard() {
           users={users}
           defaultProject={selectedProject !== "all" ? selectedProject : projects[0]?.id || ""}
           onClose={() => setTaskModal(false)}
-          onSave={(data) => {
+          onSave={(data: Omit<Task, "id" | "createdAt">) => {
             if (editingTask) updateTask(editingTask.id, data);
             else addTask(data);
             setTaskModal(false);
@@ -193,7 +193,7 @@ export default function Dashboard() {
       {memberModal && (
         <MemberModal
           onClose={() => setMemberModal(false)}
-          onSave={(name, email) => {
+          onSave={(name: string, email: string) => {
             addMember(name, email);
             setMemberModal(false);
           }}
@@ -317,7 +317,14 @@ function TasksView({ tasks, projects, users, search, setSearch, selectedProject,
   return <div className="space-y-6"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><div><h2 className="text-2xl font-bold">Task Management</h2><p className="text-slate-500">Create, assign and track tasks.</p></div><button className="btn-primary" onClick={onCreate}><Plus className="mr-2 inline" size={18} />New Task</button></div><div className="card p-4"><div className="grid gap-3 md:grid-cols-[1fr_220px]"><div className="relative"><Search className="absolute left-3 top-3 text-slate-400" size={18} /><input className="input pl-10" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search tasks..." /></div><select className="input" value={selectedProject} onChange={e => setSelectedProject(e.target.value)}><option value="all">All projects</option>{projects.map((p: Project) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div></div><div className="grid gap-5 xl:grid-cols-4">{statuses.map(status => <TaskColumn key={status} status={status} tasks={tasks.filter((t: Task) => t.status === status)} users={users} onEdit={onEdit} onDelete={onDelete} onStatusChange={onStatusChange} />)}</div></div>;
 }
 
-function TaskColumn({ status, tasks, users, onEdit, onDelete, onStatusChange }: any) {
+function TaskColumn({ status, tasks, users, onEdit, onDelete, onStatusChange }: {
+  status: TaskStatus;
+  tasks: Task[];
+  users: import("./AppProvider").User[];
+  onEdit: (task: Task) => void;
+  onDelete: (taskId: string) => void;
+  onStatusChange: (task: Task, status: TaskStatus) => void;
+}) {
   const colors: Record<TaskStatus, string> = {"To Do":"bg-slate-100 text-slate-700","In Progress":"bg-blue-100 text-blue-700","Under Review":"bg-amber-100 text-amber-700","Completed":"bg-emerald-100 text-emerald-700"};
   return <div className="rounded-2xl bg-slate-100/70 p-3"><div className="mb-3 flex items-center justify-between"><span className={`rounded-full px-3 py-1 text-xs font-bold ${colors[status]}`}>{status}</span><span className="text-xs font-semibold text-slate-400">{tasks.length}</span></div><div className="space-y-3">{tasks.map((task: Task) => { const member = users.find((u: any) => u.id === task.assignee); return <div key={task.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex justify-between gap-2"><h4 className="font-semibold">{task.title}</h4><button onClick={() => onEdit(task)} className="text-slate-400"><Pencil size={15}/></button></div><p className="mt-2 line-clamp-2 text-xs text-slate-500">{task.description}</p><div className="mt-3 flex items-center justify-between"><span className={`rounded-full px-2 py-1 text-[11px] font-bold ${task.priority === "High" ? "bg-red-50 text-red-600" : task.priority === "Medium" ? "bg-amber-50 text-amber-600" : "bg-slate-100 text-slate-600"}`}>{task.priority}</span><span className="text-xs text-slate-500">{formatDate(task.dueDate)}</span></div><div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3"><span className="text-xs text-slate-500">{member?.name || "Unassigned"}</span><select className="max-w-[120px] rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs" value={task.status} onChange={e => onStatusChange(task, e.target.value as TaskStatus)}>{statuses.map(s => <option key={s}>{s}</option>)}</select></div><button onClick={() => { if(confirm(`Delete "${task.title}"?`)) onDelete(task.id); }} className="mt-3 text-xs text-red-500 hover:underline">Delete task</button></div> })}{tasks.length === 0 && <div className="py-8 text-center text-xs text-slate-400">No tasks</div>}</div></div>;
 }
@@ -363,7 +370,7 @@ function TaskModal({ task, projects, users, defaultProject, onClose, onSave }: a
   const [dueDate,setDueDate]=useState(task?.dueDate||"");
   const [status,setStatus]=useState<TaskStatus>(task?.status||"To Do");
   const submit=(e:any)=>{e.preventDefault(); if(!title.trim()||!projectId||!dueDate)return; onSave({title:title.trim(),description:description.trim(),projectId,assignee,priority,dueDate,status})};
-  return <Modal title={task?"Edit Task":"Create New Task"} onClose={onClose}><form onSubmit={submit} className="space-y-4"><Field label="Task title"><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Build login page"/></Field><Field label="Description"><textarea className="input min-h-20" value={description} onChange={e=>setDescription(e.target.value)} placeholder="Task details..."/></Field><div className="grid gap-4 sm:grid-cols-2"><Field label="Project"><select className="input" value={projectId} onChange={e=>setProjectId(e.target.value)}>{projects.map((p:any)=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field><Field label="Assign to"><select className="input" value={assignee} onChange={e=>setAssignee(e.target.value)}>{users.map((u:any)=><option key={u.id} value={u.id}>{u.name}</option>)}</select></Field><Field label="Priority"><select className="input" value={priority} onChange={e=>setPriority(e.target.value)}>{priorities.map(p=><option key={p}>{p}</option>)}</select></Field><Field label="Due date"><input className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)}/></Field></div>{task&&<Field label="Status"><select className="input" value={status} onChange={e=>setStatus(e.target.value)}>{statuses.map(s=><option key={s}>{s}</option>)}</select></Field>}<ModalButtons onClose={onClose} label={task?"Save Changes":"Create Task"}/></form></Modal>;
+  return <Modal title={task?"Edit Task":"Create New Task"} onClose={onClose}><form onSubmit={submit} className="space-y-4"><Field label="Task title"><input className="input" value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Build login page"/></Field><Field label="Description"><textarea className="input min-h-20" value={description} onChange={e=>setDescription(e.target.value)} placeholder="Task details..."/></Field><div className="grid gap-4 sm:grid-cols-2"><Field label="Project"><select className="input" value={projectId} onChange={e=>setProjectId(e.target.value)}>{projects.map((p:any)=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field><Field label="Assign to"><select className="input" value={assignee} onChange={e=>setAssignee(e.target.value)}>{users.map((u:any)=><option key={u.id} value={u.id}>{u.name}</option>)}</select></Field><Field label="Priority"><select className="input" value={priority} onChange={e=>setPriority(e.target.value as Priority)}>{priorities.map(p=><option key={p}>{p}</option>)}</select></Field><Field label="Due date"><input className="input" type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)}/></Field></div>{task&&<Field label="Status"><select className="input" value={status} onChange={e=>setStatus(e.target.value as TaskStatus)}>{statuses.map(s=><option key={s}>{s}</option>)}</select></Field>}<ModalButtons onClose={onClose} label={task?"Save Changes":"Create Task"}/></form></Modal>;
 }
 
 function MemberModal({ onClose, onSave }: any) {
